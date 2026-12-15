@@ -8,6 +8,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    # No cloud trust found in this repository.
+    permissions:
+      contents: read
+      id-token: write
     services:
       mysql:
         image: mysql:8.0
@@ -32,11 +36,13 @@ jobs:
           echo "$HOME/.iyi/bin" >> "$GITHUB_PATH"
 
       - run: iyi version
+      - uses: jwaldrip/stoop@3ee92eb59799621effc4717461ef85944ed4af78 # v0.17.0
 
       # iyi 0.22.0's `iyi test` builds several tests at once, and in a cold
       # module cache they race fetching iyi-db (iyilang/iyi#246): fetch it
       # first, which also checks that iyi.mod and iyi.sum are tidy.
       - name: Fetch modules
+        shell: stoop sh {0}
         run: iyi mod tidy --check
 
       # Without TLS: `ssl-mode=preferred` would try a handshake against the
@@ -44,9 +50,11 @@ jobs:
       # file at a time (`-p 1`): they share the one server, and
       # `driver_test` creates and drops a database while the driver specs
       # write their tables.
+      # The external MySQL service prevents recording without a state probe.
       - name: Test
         env:
           DATABASE_URL: mysql://root:password@127.0.0.1?ssl-mode=disabled
+        shell: stoop sh {0}
         run: iyi test -p 1 mysql
 
       - name: Give the server a certificate for 127.0.0.1
@@ -88,10 +96,13 @@ jobs:
 
       # Over TLS, the same debug builds `iyi test` makes: a handshake run as
       # a task fits its stack since iyi#130 was fixed.
+      # The external MySQL service prevents recording without a state probe.
       - name: Test over TLS
+        shell: stoop sh {0}
         run: |
           export DATABASE_URL="mysql://root:password@127.0.0.1?ssl-mode=verify_identity&ssl-ca=$SSL_CA"
           iyi test -p 1 mysql
 
       - name: Check formatting
+        shell: stoop sh {0}
         run: iyi fmt --check mysql.iyi mysql
