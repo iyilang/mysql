@@ -52,9 +52,10 @@ jobs:
       # file at a time (`-p 1`): they share the one server, and
       # `driver_test` creates and drops a database while the driver specs
       # write their tables.
-      # The external MySQL service prevents recording without a state probe.
+      # Service state is outside the trace, so always run database tests.
       - name: Test
         env:
+          STOOP_FULL: "1"
           DATABASE_URL: mysql://root:password@127.0.0.1?ssl-mode=disabled
         shell: stoop sh {0}
         run: iyi test -p 1 mysql
@@ -98,8 +99,10 @@ jobs:
 
       # Over TLS, the same debug builds `iyi test` makes: a handshake run as
       # a task fits its stack since iyi#130 was fixed.
-      # The external MySQL service prevents recording without a state probe.
+      # The externally configured TLS service must be tested on every run.
       - name: Test over TLS
+        env:
+          STOOP_FULL: "1"
         shell: stoop sh {0}
         run: |
           export DATABASE_URL="mysql://root:password@127.0.0.1?ssl-mode=verify_identity&ssl-ca=$SSL_CA"
